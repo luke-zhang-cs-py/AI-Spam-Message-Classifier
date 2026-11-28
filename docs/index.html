@@ -44,9 +44,9 @@
  * never text on its own.
  * ========================================================================== */
 :root {
-  /* spacing: --space-N is N x 4px */
-  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px;
-  --space-6: 24px; --space-7: 28px; --space-8: 32px; --space-11: 44px;
+  /* spacing: --space-N is N x 4px, and only even N are used: an 8px rhythm */
+  --space-2: 8px; --space-4: 16px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+  --space-12: 48px; --space-16: 64px;
 
   /* typography. The DESIGN.md scale: each step is 3x the one below it --
    * --text-sm for mono meta, --text-base for body copy and controls,
@@ -63,8 +63,9 @@
   --weight-display-light: 200; --weight-display: 800;
   --tracking-tight: -.03em; --tracking-mono: .02em; --tracking-caps: .07em; --tracking-label: .06em;
 
-  /* shape */
-  --radius-xs: 3px; --radius-sm: 4px; --radius-md: 5px; --radius-lg: 8px; --radius-xl: 10px;
+  /* shape: 4px at most, and only on controls; layout blocks are square.
+   * --radius-xs is for the bar marks. */
+  --radius-xs: 2px; --radius-sm: 4px;
 }
 
 /* ---- themes. :where(:root) has no specificity, so it is only the fallback for
@@ -91,70 +92,81 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 .viz-root {
-  padding: var(--space-8) var(--space-6) var(--space-11);
+  padding: var(--space-8) var(--space-6) var(--space-12);
   font: var(--text-base)/var(--leading-normal) var(--font-sans);
   background: var(--color-bg); color: var(--color-text-primary);
   min-height: 100vh;
 }
 main { max-width: 980px; margin: 0 auto; }
 
+/* Hierarchy from type and space, not boxes (DESIGN.md): everything sits on the
+ * page itself, left-aligned; a section is a display heading with --space-16
+ * above it and one hairline, and only controls are rounded. */
 .crumb {
-  margin: 0 0 var(--space-2); font: var(--weight-regular) var(--text-sm) var(--font-mono); color: var(--color-text-subtle);
+  margin: 0 0 var(--space-4); font: var(--weight-regular) var(--text-sm) var(--font-mono); color: var(--color-text-subtle);
   letter-spacing: var(--tracking-mono);
 }
 h1 {
   font: var(--weight-display) var(--text-display)/var(--leading-display) var(--font-display);
-  margin: 0 0 var(--space-4); letter-spacing: var(--tracking-tight); overflow-wrap: break-word;
+  margin: 0 0 var(--space-6); letter-spacing: var(--tracking-tight); overflow-wrap: break-word;
 }
 .lede { color: var(--color-text-muted); margin: 0; font-size: var(--text-base); max-width: 68ch; }
-.head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); flex-wrap: wrap; }
+.head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); }
 .controls { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 button, .btn {
   font: var(--weight-regular) var(--text-sm) var(--font-sans); cursor: pointer; text-decoration: none;
   display: inline-block;
-  background: var(--color-surface); color: var(--color-text-primary);
-  border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); padding: var(--space-2) var(--space-3);
+  background: transparent; color: var(--color-text-primary);
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-4);
 }
 button:hover, .btn:hover { border-color: var(--color-text-subtle); }
 button:focus-visible, .btn:focus-visible, a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 button[aria-pressed="true"] { border-color: var(--color-accent); color: var(--color-accent); }
 
-/* ------------------------------------------------------------ stat tiles */
-/* A bare stat tile is the one form that ships without a hover layer: there is
- * no plot to interrogate, just the figure and what it counts. */
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(156px, 1fr)); gap: var(--space-3); margin: var(--space-6) 0 var(--space-2); }
-.tile { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-xl); padding: var(--space-4); }
-.tile .k { display: block; color: var(--color-text-muted); font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: var(--tracking-caps); }
-.tile .v { display: block; margin-top: var(--space-1); font: var(--weight-semibold) var(--text-xl)/var(--leading-tight) var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-.tile .n { display: block; margin-top: 2px; color: var(--color-text-subtle); font-size: var(--text-sm); }
-
-.note { color: var(--color-text-subtle); font-size: var(--text-sm); max-width: 80ch; margin: var(--space-3) 0 0; }
-
-/* ---------------------------------------------------------------- panels */
-.panel { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-xl); padding: var(--space-4) var(--space-5); margin-top: var(--space-6); }
-.panel h2 {
-  margin: 0 0 var(--space-2); font: var(--weight-display) var(--text-xl)/var(--leading-tight) var(--font-display);
-  letter-spacing: var(--tracking-tight); overflow-wrap: break-word;
+/* ------------------------------------------------------- headline figures */
+/* A spec sheet rather than a row of cards: one figure to a line, what it is in
+ * display type, the measured value in mono, what it counts beside it, and a
+ * hairline between. No hover layer: there is no plot to interrogate. */
+.tiles { margin: var(--space-12) 0 var(--space-2); border-top: 1px solid var(--color-border); }
+.tile {
+  display: grid; grid-template-columns: 10rem 11rem minmax(0, 1fr); gap: var(--space-2) var(--space-6);
+  align-items: baseline; padding: var(--space-4) 0; border-bottom: 1px solid var(--color-border);
 }
-.panel h3 { margin: var(--space-6) 0 var(--space-2); font: var(--weight-display) var(--text-base)/var(--leading-tight) var(--font-display); color: var(--color-text-muted); }
-.panel .sub { margin: 0 0 var(--space-4); color: var(--color-text-muted); font-size: var(--text-base); max-width: 76ch; }
-.panel p { font-size: var(--text-base); color: var(--color-text-muted); max-width: 76ch; }
-/* min(…, 100%) and the panel's own scroll keep a phone at 390px from scrolling
- * the whole page sideways: the model table is wider than a phone, so it
- * scrolls inside its panel instead. */
-.panel { overflow-x: auto; }
-.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: var(--space-6); }
+.tile .k { font: var(--weight-display) var(--text-base)/var(--leading-tight) var(--font-display); color: var(--color-text-muted); }
+.tile .v { font: var(--weight-semibold) var(--text-xl)/1 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.tile .n { color: var(--color-text-subtle); font-size: var(--text-sm); }
+@media (max-width: 640px) {
+  .tile { grid-template-columns: minmax(0, 1fr) auto; }
+  .tile .n { grid-column: 1 / -1; }
+}
 
-/* Thin marks on a recessive track, 4px rounding on the data end only so the
+.note { color: var(--color-text-subtle); font-size: var(--text-sm); max-width: 80ch; margin: var(--space-4) 0 0; }
+
+/* -------------------------------------------------------------- sections */
+.panel { margin-top: var(--space-16); padding-top: var(--space-6); border-top: 1px solid var(--color-border); }
+.panel h2 {
+  margin: 0 0 var(--space-4); font: var(--weight-display) var(--text-xl)/var(--leading-tight) var(--font-display);
+  letter-spacing: var(--tracking-tight); overflow-wrap: break-word; max-width: 22ch;
+}
+.panel h3 { margin: var(--space-8) 0 var(--space-2); font: var(--weight-display) var(--text-base)/var(--leading-tight) var(--font-display); color: var(--color-text-primary); }
+.panel .sub { margin: 0 0 var(--space-6); color: var(--color-text-muted); font-size: var(--text-base); max-width: 76ch; }
+.panel p { font-size: var(--text-base); color: var(--color-text-muted); max-width: 76ch; }
+/* min(…, 100%) and the section's own scroll keep a phone at 390px from
+ * scrolling the whole page sideways: the model table is wider than a phone,
+ * so it scrolls inside its section instead. */
+.panel { overflow-x: auto; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 0 var(--space-8); }
+
+/* Thin marks on a recessive track, rounding on the data end only so the
  * mark stays anchored flat to the baseline it grows from. */
 .bars { display: grid; gap: var(--space-2); }
 /* 210px for the label, not the 118px the sibling pages use: the longest
    module name here is spam_classifier_all_in_one.py, which measured 199px
    and was being clipped — a clipped name is one the reader cannot look up. */
-.bar { display: grid; grid-template-columns: 210px 1fr 92px; gap: var(--space-3); align-items: center; }
+.bar { display: grid; grid-template-columns: 210px 1fr 92px; gap: var(--space-4); align-items: center; }
 .bar .lab { font: var(--weight-regular) var(--text-sm) var(--font-mono); color: var(--color-text-muted); }
 .bar .rail { position: relative; height: 12px; background: var(--color-track); border-radius: var(--radius-xs); }
-.bar .fill { position: absolute; inset: 0 auto 0 0; background: var(--color-accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.bar .fill { position: absolute; inset: 0 auto 0 0; background: var(--color-accent); border-radius: 0 var(--radius-xs) var(--radius-xs) 0; }
 .bar .val { text-align: right; font: var(--weight-regular) var(--text-sm) var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
 .bar:hover .rail { outline: 2px solid var(--color-border); outline-offset: 2px; }
 
@@ -162,31 +174,32 @@ button[aria-pressed="true"] { border-color: var(--color-accent); color: var(--co
 table { width: 100%; border-collapse: collapse; }
 caption { text-align: left; color: var(--color-text-muted); font-size: var(--text-sm); padding-bottom: var(--space-2); }
 th, td { text-align: left; padding: var(--space-2); border-bottom: 1px solid var(--color-grid); font-size: var(--text-sm); vertical-align: top; }
+th:first-child, td:first-child { padding-left: 0; }
 th { color: var(--color-text-muted); font-size: var(--text-2xs); font-weight: var(--weight-semibold); text-transform: uppercase; letter-spacing: var(--tracking-label); }
 td.num, th.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 td.mono { font-family: var(--font-mono); font-size: var(--text-sm); }
 tr.total td { border-bottom: none; font-weight: var(--weight-semibold); }
 [hidden] { display: none !important; }
 
-code { font-family: var(--font-mono); font-size: .875em; background: var(--color-surface-subtle); border: 1px solid var(--color-grid); border-radius: var(--radius-sm); padding: 1px var(--space-1); }
+code { font-family: var(--font-mono); font-size: .875em; background: var(--color-surface-subtle); border-radius: var(--radius-sm); padding: 0 .25em; }
+/* A listing is the one block with a fill: it is a different kind of text, and
+ * the fill is what marks where it starts and stops. Square, no border. */
 pre {
-  background: var(--color-surface-subtle); border: 1px solid var(--color-grid); border-radius: var(--radius-lg);
-  padding: var(--space-3) var(--space-4); overflow-x: auto;
-  font: var(--text-sm)/var(--leading-loose) var(--font-mono); color: var(--color-text-primary); margin: var(--space-3) 0 0;
+  background: var(--color-surface-subtle);
+  padding: var(--space-4); overflow-x: auto;
+  font: var(--text-sm)/var(--leading-loose) var(--font-mono); color: var(--color-text-primary); margin: var(--space-4) 0 0;
 }
 
 /* Numbered steps. */
-.flow { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-2); }
-.flow li { display: grid; grid-template-columns: 26px 1fr; gap: var(--space-2); font-size: var(--text-base); color: var(--color-text-muted); }
+.flow { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: grid; gap: var(--space-2); }
+.flow li { display: grid; grid-template-columns: 32px 1fr; gap: var(--space-2); font-size: var(--text-base); color: var(--color-text-muted); }
 .step {
-  font: var(--weight-semibold) var(--text-2xs) var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-accent);
-  border: 1px solid var(--color-border); border-radius: var(--radius-md);
-  text-align: center; padding: 1px 0; height: 20px;
+  font: var(--weight-semibold) var(--text-sm)/1.5 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--color-accent);
 }
 
-/* Status. Never colour alone: each carries a glyph and a word, which is what
- * makes the sub-3:1 amber legal. */
-.flag { display: inline-flex; align-items: center; gap: var(--space-1); font: var(--weight-regular) var(--text-xs) var(--font-mono); white-space: nowrap; }
+/* Status. Never colour alone: each carries a glyph and a word, so no status
+ * rests on its colour. */
+.flag { display: inline-flex; align-items: center; gap: var(--space-2); font: var(--weight-regular) var(--text-xs) var(--font-mono); white-space: nowrap; }
 .flag .g { font-size: var(--text-sm); }
 .flag.good { color: var(--color-success); }
 /* Amber is not held to 3:1 -- the light theme's is under it -- so it is never
@@ -196,11 +209,11 @@ pre {
 .flag.warn .g { color: var(--color-warning); }
 .flag.crit { color: var(--color-danger); }
 
-dl.kv { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-4); margin: var(--space-3) 0 0; font-size: var(--text-sm); }
+dl.kv { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-4); margin: var(--space-4) 0 0; font-size: var(--text-sm); }
 dl.kv dt { color: var(--color-text-muted); font-family: var(--font-mono); font-size: var(--text-sm); }
 dl.kv dd { margin: 0; }
 
-footer { margin-top: var(--space-8); color: var(--color-text-subtle); font-size: var(--text-sm); max-width: 86ch; }
+footer { margin-top: var(--space-16); padding-top: var(--space-6); border-top: 1px solid var(--color-border); color: var(--color-text-subtle); font-size: var(--text-sm); max-width: 86ch; }
 /* Links read the accent. Unstyled, they took the browser's own #0000ee,
  * which is 2.3:1 on the dark plane. */
 a { color: var(--color-accent); }
@@ -456,7 +469,7 @@ var TESTS = [
   { file: 'test_tools_compare_backends.py', n:  5, of: 'the backend comparison, with a stand-in encoder and a smaller corpus' }
 ];
 
-var TEST_LINES = 4617;
+var TEST_LINES = 4635;
 
 /* Which interpreter produced the statement counts above. It matters: coverage
  * counts a `with` block or a multi-line call differently between versions, so

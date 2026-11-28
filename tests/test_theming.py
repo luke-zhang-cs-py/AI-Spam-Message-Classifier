@@ -65,12 +65,15 @@ APP_TEXT = [
     ("text-muted", "border"),                       # the badge before a verdict
     ("text-subtle", "surface"),                     # the placeholder, on the field's surface fill
     ("text-subtle", "surface-subtle"),              # ...and on an inset, should it move back
-    ("accent", "surface"),                          # a hovered sample, the banner link
+    ("accent", "bg"), ("accent", "surface"),        # a hovered sample, the banner link: on the
+                                                    # page now that the groups are not panels
     ("text-on-accent", "accent"),                   # the Classify button
     ("text-on-accent", "accent-hover"),             # ...hovered, and all through the fade:
                                                     # the text colour is the same at both ends
-    ("danger", "surface"), ("danger", "danger-subtle"),     # spam: batch row; badge, chip, error
-    ("success", "surface"), ("success", "success-subtle"),  # ham: batch row; badge, chip
+    ("danger", "bg"), ("danger", "surface"),        # spam: a batch row, on the page
+    ("danger", "danger-subtle"),                    # ...its badge, chip and the error note
+    ("success", "bg"), ("success", "surface"),      # ham: a batch row
+    ("success", "success-subtle"),                  # ...its badge and chip
 ]
 APP_UI = [
     # The textarea's edge and a secondary button's outline, on both sides of
@@ -80,6 +83,7 @@ APP_UI = [
                                                     # the Classify button's face
     ("accent", "surface-subtle"),
     ("accent", "border"), ("danger", "border"), ("success", "border"),  # confidence fill on its track
+    ("danger", "bg"),                               # the error note's left rule
 ]
 WRITEUP_TEXT = [
     (fg, bg) for fg in ("text-primary", "text-muted", "text-subtle")
@@ -193,10 +197,19 @@ def test_every_pair_the_page_uses_meets_aa_in_every_theme(page):
 
 @pytest.mark.parametrize("path", [APP_CSS, STATIC_CSS, WRITEUP])
 def test_component_rules_read_tokens_not_raw_colours(path):
+    """...and keep DESIGN.md's shape: no shadow (nothing on these pages floats),
+    no gradient, no radius over 4px, and spacing only on the 8px rhythm."""
     css = css_of(path)
     components = re.sub(r"[^{}]*\.theme-[a-z]+[^{}]*\{[^}]*\}", "", css)
     raw = re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(", components)
     assert not raw, raw
+    assert not re.findall(r"box-shadow|gradient\(", css)
+    radii = dict(re.findall(r"(--radius-[\w-]+)\s*:\s*([^;]+);", css))
+    assert all(re.fullmatch(r"[0-4]px", value.strip()) for value in radii.values()), radii
+    for value in re.findall(r"border-radius\s*:\s*([^;}]+)", css):
+        assert re.fullmatch(r"(\s*(0|var\(--radius-[\w-]+\)))+\s*", value), value
+    steps = re.findall(r"--space-(\d+)\b", css)
+    assert steps and not [n for n in steps if int(n) % 2], sorted(set(steps))
 
 
 # --------------------------------------------------- 3. dark without script
@@ -434,4 +447,9 @@ def test_every_visible_text_meets_aa_in_every_state(open_page, page, seed):
     found = _demo_states(tab) if page == "demo" else _writeup_states(tab)
     assert not found, sorted(set(found))
     assert sorted(set(tab.evaluate(FACES))) == LOADED, "the self-hosted type did not all load"
+    # ...and with every state still showing, nothing pushes a phone sideways.
+    tab.set_viewport_size({"width": 390, "height": 844})
+    tab.wait_for_timeout(100)
+    assert tab.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") == 0, \
+        "the page scrolls sideways at 390px"
     assert not tab.errors, tab.errors
