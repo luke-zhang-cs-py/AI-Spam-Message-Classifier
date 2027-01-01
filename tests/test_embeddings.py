@@ -396,9 +396,62 @@ def test_every_embedding_candidate_can_actually_be_fitted(encoder, corpus):
 
 def test_the_regularisation_constant_is_the_one_that_gets_used():
     """EMBEDDING_C exists so the value is stated once. A candidate built
-    with the default C would be a second, silent opinion about it."""
+    with the default C would be a second, silent opinion about it. Read
+    through either spelling: scikit-learn 1.10 takes alpha = 1/C."""
     for name, estimator in spamlib.candidate_models(embeddings=True).items():
-        assert estimator.C == spamlib.EMBEDDING_C, name
+        params = estimator.get_params()
+        used = 1.0 / params["alpha"] if "alpha" in params else params["C"]
+        assert used == pytest.approx(spamlib.EMBEDDING_C), name
+
+
+class _BeforeAlpha:
+    """A LogisticRegression as scikit-learn spelled it before 1.10."""
+
+    def __init__(self, C=1.0, max_iter=100, class_weight=None):
+        self.given = {"C": C, "max_iter": max_iter,
+                      "class_weight": class_weight}
+
+    def get_params(self):
+        return dict(self.given)
+
+
+class _FromAlpha(_BeforeAlpha):
+    """And from 1.10, where `C` is deprecated for alpha = 1/C."""
+
+    def __init__(self, alpha=1.0, C="deprecated", max_iter=100,
+                 class_weight=None):
+        self.given = {"alpha": alpha, "C": C, "max_iter": max_iter,
+                      "class_weight": class_weight}
+
+
+@pytest.mark.parametrize("release, wanted", [
+    (_BeforeAlpha, {"C": 10.0}),
+    (_FromAlpha, {"alpha": 0.1, "C": "deprecated"}),
+], ids=["before 1.10", "1.10 and later"])
+def test_the_regularisation_is_spelled_for_the_installed_release(
+        monkeypatch, release, wanted):
+    """CI runs both: Python 3.10 cannot install 1.10, 3.12 and 3.14 do. And
+    `C` is removed in 1.14, which requirements.txt does not stop."""
+    monkeypatch.setattr(spamlib, "LogisticRegression", release)
+    got = spamlib.logistic_regression(
+        10.0, class_weight="balanced").get_params()
+    assert {key: got[key] for key in wanted} == wanted
+    assert got["max_iter"] == spamlib.MAX_ITER
+    assert got["class_weight"] == "balanced"
+
+
+def test_fitting_a_candidate_raises_no_deprecation_warning(encoder, corpus):
+    """scikit-learn 1.10 warned on every fit of a candidate built with C=,
+    two hundred times a test run, for a parameter 1.14 removes."""
+    import warnings
+    features = spamlib.build_vectorizer(embeddings=True)
+    matrix = spamlib.frame_features(features, corpus, fit=True)
+    y = corpus["label"].map(spamlib.LABELS).to_numpy()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        warnings.simplefilter("error", DeprecationWarning)
+        for estimator in spamlib.candidate_models(embeddings=True).values():
+            estimator.fit(matrix, y)
 
 
 # ------------------------------------------------------------- training

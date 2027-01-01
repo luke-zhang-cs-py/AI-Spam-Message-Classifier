@@ -36,7 +36,11 @@ reader something they wanted; missing a scam costs them an annoyance, so
 precision is the priority -- but "maximise precision" alone is a filter that
 flags nothing. So the threshold is the one that maximises F1 subject to
 precision staying at or above PRECISION_FLOOR, chosen on out-of-fold
-predictions so no message helps choose the cut that judges it.
+predictions, so no message's score comes from a model that trained on it.
+The cut (and the model) are still chosen on the same scores they are then
+reported on, which flatters the reported F1: choosing both inside each
+training fold instead (nested cross-validation) measured 0.775-0.821 over
+five seeds, against the 0.850 below. See notes/CODE_AUDIT.md, fourth pass.
 
 On the same corpus: MultinomialNB at the default 0.5 scores F1 0.799 at
 precision 0.933 (recall 0.698); at the chosen cut it scores F1 0.850 at
@@ -226,8 +230,11 @@ def load_data(path=None) -> pd.DataFrame:
     df = df[df["label"].isin(LABELS)]
     df["clean_text"] = df["text"].map(clean_text)
     # A message repeated across shards would otherwise be both trained on
-    # and tested against, which flatters every number downstream.
-    return df.drop_duplicates(subset=["text"]).reset_index(drop=True)
+    # and tested against, which flatters every number downstream. Repeated
+    # as the features see it, not as it was typed: "WIN to 80086" and "WIN
+    # to 80099!" clean to the same string, and two rows with one feature
+    # vector are the same message to every fold they land in.
+    return df.drop_duplicates(subset=["clean_text"]).reset_index(drop=True)
 
 
 # ---------------------------------------------------------------------------
@@ -401,6 +408,22 @@ def embedding_backend_problem(model_dir=None):
     return backend.missing_requirement(model_dir)
 
 
+def logistic_regression(C, **options):
+    """A LogisticRegression at inverse regularisation `C`, spelled the way
+    the installed scikit-learn wants it.
+
+    1.10 deprecated `C` in favour of `alpha` (which is 1/C), and removes `C`
+    in 1.14. requirements.txt sets no upper bound, so that release would
+    reach this with no code change -- while CI's Python 3.10 cannot install
+    1.10 at all and has no `alpha`. So the class is asked which it takes.
+    """
+    if "alpha" in LogisticRegression().get_params():
+        options["alpha"] = 1.0 / C
+    else:
+        options["C"] = C
+    return LogisticRegression(max_iter=MAX_ITER, **options)
+
+
 def candidate_models(embeddings=False):
     """The estimators worth comparing, and why these.
 
@@ -432,10 +455,9 @@ def candidate_models(embeddings=False):
     """
     if embeddings:
         return {
-            "Logistic Regression (balanced)": LogisticRegression(
-                max_iter=MAX_ITER, C=EMBEDDING_C, class_weight="balanced"),
-            "Logistic Regression": LogisticRegression(
-                max_iter=MAX_ITER, C=EMBEDDING_C),
+            "Logistic Regression (balanced)": logistic_regression(
+                EMBEDDING_C, class_weight="balanced"),
+            "Logistic Regression": logistic_regression(EMBEDDING_C),
         }
     return {
         "Multinomial Naive Bayes": MultinomialNB(),

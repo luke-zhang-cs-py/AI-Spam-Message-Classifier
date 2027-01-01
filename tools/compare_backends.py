@@ -104,8 +104,7 @@ def compare(df, y):
 
     dense = features(df, y, lexical=False, semantic=True)
     C = spamlib.EMBEDDING_C
-    rows.append(row("embeddings", "LogReg",
-                    LogisticRegression(max_iter=spamlib.MAX_ITER, C=C),
+    rows.append(row("embeddings", "LogReg", spamlib.logistic_regression(C),
                     dense, y))
     rows.append(row("embeddings", "RBF SVM", rbf_svm(C), dense, y))
 
@@ -144,8 +143,8 @@ def sweep_c(df, y):
     print("  %10s %10s %8s %8s" % ("C", "precision", "recall", "F1"))
     print("  " + "-" * 40)
     for candidate in (0.1, 1.0, 3.0, 10.0, 30.0, 100.0):
-        estimator = LogisticRegression(max_iter=spamlib.MAX_ITER,
-                                       C=candidate, class_weight="balanced")
+        estimator = spamlib.logistic_regression(candidate,
+                                                class_weight="balanced")
         _cut, precision, recall, f1 = scored(estimator, both, y)
         marker = "  <- EMBEDDING_C" if candidate == spamlib.EMBEDDING_C else ""
         print("  %10.1f %10.3f %8.3f %8.3f%s"
