@@ -408,6 +408,22 @@ def embedding_backend_problem(model_dir=None):
     return backend.missing_requirement(model_dir)
 
 
+def logistic_regression(C, **options):
+    """A LogisticRegression at inverse regularisation `C`, spelled the way
+    the installed scikit-learn wants it.
+
+    1.10 deprecated `C` in favour of `alpha` (which is 1/C), and removes `C`
+    in 1.14. requirements.txt sets no upper bound, so that release would
+    reach this with no code change -- while CI's Python 3.10 cannot install
+    1.10 at all and has no `alpha`. So the class is asked which it takes.
+    """
+    if "alpha" in LogisticRegression().get_params():
+        options["alpha"] = 1.0 / C
+    else:
+        options["C"] = C
+    return LogisticRegression(max_iter=MAX_ITER, **options)
+
+
 def candidate_models(embeddings=False):
     """The estimators worth comparing, and why these.
 
@@ -439,10 +455,9 @@ def candidate_models(embeddings=False):
     """
     if embeddings:
         return {
-            "Logistic Regression (balanced)": LogisticRegression(
-                max_iter=MAX_ITER, C=EMBEDDING_C, class_weight="balanced"),
-            "Logistic Regression": LogisticRegression(
-                max_iter=MAX_ITER, C=EMBEDDING_C),
+            "Logistic Regression (balanced)": logistic_regression(
+                EMBEDDING_C, class_weight="balanced"),
+            "Logistic Regression": logistic_regression(EMBEDDING_C),
         }
     return {
         "Multinomial Naive Bayes": MultinomialNB(),
