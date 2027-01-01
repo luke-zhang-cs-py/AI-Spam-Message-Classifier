@@ -345,6 +345,75 @@ def test_a_word_only_the_scored_message_contains_cannot_move_its_score():
     assert after[row] == before[row]
 
 
+@pytest.mark.parametrize("entry_point", ["compare_models", "metrics"])
+def test_neither_scorer_learns_features_from_the_message_it_scores(
+        entry_point, monkeypatch):
+    """The test above holds `fold_features` to the rule; this holds the two
+    callers that publish a number to using it. Either could go back to
+    vectorising the corpus once -- it is shorter, and it is what the code did
+    until the second audit -- and every figure would still look plausible.
+
+    Told apart without reconstructing the folds. A word only row 0 contains
+    is added; with the extractor refitted per fold, the fold that scores row
+    0 trains on exactly what it trained on before and cannot see the new
+    word, so that fold's scores come back bit for bit the same. Fitted on
+    the whole corpus, the vocabulary of every fold changes, and no fold's
+    scores survive.
+    """
+    from sklearn.naive_bayes import MultinomialNB
+
+    class Recording(MultinomialNB):
+        """Keeps every fold's P(spam), in the order the folds are scored."""
+        scored = []
+
+        def predict_proba(self, X):
+            probabilities = super().predict_proba(X)
+            Recording.scored.append(probabilities[:, 1].tolist())
+            return probabilities
+
+    monkeypatch.setattr(spamlib, "candidate_models",
+                        lambda embeddings=False: {"recording": Recording()})
+
+    def scores(corpus):
+        Recording.scored = []
+        if entry_point == "compare_models":
+            spamlib.compare_models(corpus, verbose=False)
+        else:
+            spamlib.metrics(corpus, spamlib.Thresholded(Recording()),
+                            spamlib.build_vectorizer())
+        return Recording.scored
+
+    corpus = spamlib.load_data()
+    marked = corpus.copy()
+    marked.loc[0, "text"] = marked.loc[0, "text"] + " zqxvjk"
+    marked.loc[0, "clean_text"] = spamlib.clean_text(marked.loc[0, "text"])
+
+    before, after = scores(corpus), scores(marked)
+    assert len(before) == len(after) == spamlib.CV_FOLDS, (
+        "%s no longer scores one fold at a time" % entry_point)
+    assert any(mine == yours for mine, yours in zip(before, after)), (
+        "%s scored a message with features learned from it" % entry_point)
+
+
+def test_messages_the_features_cannot_tell_apart_are_one_row(tmp_path):
+    """The corpus was de-duplicated on the raw text, but tf-idf never sees
+    the raw text: it sees clean_text, which strips punctuation and turns
+    every short code, phone number and amount into a token for its kind. So
+    "Text WIN to 80086" and "Text WIN to 80099!" stayed two rows with one
+    feature vector between them, and with one in a training fold and the
+    other in its test fold, a message was scored by a model that had been
+    fitted on its exact features. The corpus has no such pair today; a
+    template resent with a different number in each copy is how they
+    arrive."""
+    shard = tmp_path / "corpus.csv"
+    shard.write_text("label,text\n"
+                     "spam,Text WIN to 80086\n"
+                     "spam,Text WIN to 80099!\n"
+                     "ham,see you at six\n", encoding="utf-8")
+    assert list(spamlib.load_data(str(shard))["text"]) == [
+        "Text WIN to 80086", "see you at six"]
+
+
 def _choose_threshold_by_sklearn(scores, y, floor):
     """The loop choose_threshold used to be: three sklearn metric calls per
     cut. Kept here as the reference the counted version must agree with."""

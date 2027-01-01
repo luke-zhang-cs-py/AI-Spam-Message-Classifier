@@ -36,6 +36,12 @@ import spam_classifier_all_in_one as allinone   # noqa: E402
 from pipeline import spamlib                                  # noqa: E402
 from cli import train_spam_classifier as trainer         # noqa: E402
 
+# What tells the fixture messages apart: words, not numbers. load_data
+# de-duplicates on clean_text, which turns every number into the same token,
+# so "number 1" and "number 2" are one message to it.
+DISTINCT = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf",
+            "hotel", "india", "juliet"]
+
 
 @pytest.fixture
 def artifacts(tmp_path, monkeypatch):
@@ -175,9 +181,9 @@ def test_the_trainer_accepts_one_csv_instead_of_the_shard_directory(
     is the smallest thing that looks reasonable and the smallest thing that
     cannot work."""
     rows = ["label,text"]
-    for index in range(spamlib.CV_FOLDS):
-        rows.append("spam,win a free prize now number %d" % index)
-        rows.append("ham,see you at six on %d" % index)
+    for word in DISTINCT[:spamlib.CV_FOLDS]:
+        rows.append("spam,win a free prize now %s" % word)
+        rows.append("ham,see you at six %s" % word)
     (tmp_path / "tiny.csv").write_text("\n".join(rows) + "\n",
                                        encoding="utf-8")
     assert trainer.main(["--data", str(tmp_path / "tiny.csv"), "--quiet"]) == 0
@@ -209,8 +215,8 @@ def test_a_data_path_that_holds_no_corpus_is_an_error_not_the_default(
 
     shards = tmp_path / "shards"
     shards.mkdir()
-    rows = ["label,text"] + ["spam,WIN cash now %d" % i for i in range(10)] \
-        + ["ham,see you at six %d" % i for i in range(10)]
+    rows = ["label,text"] + ["spam,WIN cash now %s" % w for w in DISTINCT] \
+        + ["ham,see you at six %s" % w for w in DISTINCT]
     (shards / "a.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
     assert len(spamlib.load_data(str(shards))) == 20
 

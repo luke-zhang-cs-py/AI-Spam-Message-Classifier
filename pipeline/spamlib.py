@@ -36,7 +36,11 @@ reader something they wanted; missing a scam costs them an annoyance, so
 precision is the priority -- but "maximise precision" alone is a filter that
 flags nothing. So the threshold is the one that maximises F1 subject to
 precision staying at or above PRECISION_FLOOR, chosen on out-of-fold
-predictions so no message helps choose the cut that judges it.
+predictions, so no message's score comes from a model that trained on it.
+The cut (and the model) are still chosen on the same scores they are then
+reported on, which flatters the reported F1: choosing both inside each
+training fold instead (nested cross-validation) measured 0.775-0.821 over
+five seeds, against the 0.850 below. See notes/CODE_AUDIT.md, fourth pass.
 
 On the same corpus: MultinomialNB at the default 0.5 scores F1 0.799 at
 precision 0.933 (recall 0.698); at the chosen cut it scores F1 0.850 at
@@ -226,8 +230,11 @@ def load_data(path=None) -> pd.DataFrame:
     df = df[df["label"].isin(LABELS)]
     df["clean_text"] = df["text"].map(clean_text)
     # A message repeated across shards would otherwise be both trained on
-    # and tested against, which flatters every number downstream.
-    return df.drop_duplicates(subset=["text"]).reset_index(drop=True)
+    # and tested against, which flatters every number downstream. Repeated
+    # as the features see it, not as it was typed: "WIN to 80086" and "WIN
+    # to 80099!" clean to the same string, and two rows with one feature
+    # vector are the same message to every fold they land in.
+    return df.drop_duplicates(subset=["clean_text"]).reset_index(drop=True)
 
 
 # ---------------------------------------------------------------------------
