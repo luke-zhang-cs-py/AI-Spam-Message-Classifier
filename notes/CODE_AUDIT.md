@@ -1,5 +1,41 @@
 # Code audit
 
+## 2027-01-01: fourth pass
+
+Suite (Python 3.12, scikit-learn 1.10, as CI installs it): **243 pass, 15
+skip before; 249 pass, 15 skip after**, 100% of lines and branches both
+times. `python tools/build_static.py --prove` still agrees over 556
+messages, catches all six sabotages, and writes a byte-identical
+`docs/app/`: the model did not move.
+
+### Leakage between train and test
+
+The second pass made every fold refit the extractor. This pass looked for
+what that left open.
+
+| What | Finding | Action |
+|---|---|---|
+| Duplicates as the features see them | `load_data` dropped repeats of the raw text, but tf-idf sees `clean_text`, in which "WIN to 80086" and "WIN to 80099!" are one string. Two such rows in different folds are a message scored by a model fitted on its exact features. None in `data/` or `dataset.csv` today, so no figure moved. | De-duplicated on `clean_text`. `test_messages_the_features_cannot_tell_apart_are_one_row` failed first. Two CLI fixtures had told their messages apart by a number alone, so they collapsed to one per class; they use words now. |
+| The callers of `fold_features` | The existing guard holds `fold_features` to the rule, but nothing held `compare_models` or `metrics` to using it. Either could vectorise the corpus once again, with every figure still plausible. | `test_neither_scorer_learns_features_from_the_message_it_scores`, checked against two mutations (whole-corpus features in `fold_features`; in `compare_models` alone, which the old guard misses). |
+| Selection on the reported scores | The model and its cut are chosen on the same out-of-fold scores they are then reported on. The module docstring said "no message helps choose the cut that judges it", which is not true: every message's score helps choose it. Nested cross-validation (model and cut chosen inside each outer training fold) measured F1 0.821 / 0.799 / 0.775 / 0.799 / 0.806 over seeds 42 and 0-3, against the 0.850 published. | The docstring now says so. Publishing the nested figure is the owner's call: it changes the README, the write-up and the page. |
+
+### Adaptive
+
+- scikit-learn 1.10 deprecates `LogisticRegression(C=...)` for `alpha = 1/C`,
+  and removes `C` in 1.14. requirements.txt has no upper bound. Every fit of
+  an embedding candidate warned: 209 warnings a run. `spamlib.logistic_regression`
+  spells it for the installed release, because Python 3.10 cannot install 1.10
+  and has no `alpha`. Both spellings are tested on every job.
+- CI runs Python 3.14 as well. It is the interpreter `MEASURED_WITH` names, so
+  it is the only job in which the statement-count check does not skip. 3.10
+  reached end of life in October 2026.
+
+### Checklist, otherwise
+
+Nothing new. The constants are named, the long docstrings are accurate, and
+flake8 is clean. `SemanticFeatures._encoder` is never read (the cache is the
+module's `_encoders`), but a pickling test pins it, so it was left.
+
 ## 2026-10-05: third pass
 
 The third pass over the checklist. Suite: **152 pass, 1 skip before, in
